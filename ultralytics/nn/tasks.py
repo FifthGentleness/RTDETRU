@@ -933,6 +933,10 @@ def parse_model(d, ch, verbose=True, warehouse_manager=None):  # model_dict, inp
             c1 = [ch[x] for x in f]  # [finer feature, projected P5]
             c2 = c1[-1]
             args = [c1, *args]
+        elif m in (AIFI_HNSAP5, AIFI_HNSAP4):
+            c1 = [ch[x] for x in f] if isinstance(f, (list, tuple)) else ch[f]
+            c2 = c1[-1] if isinstance(c1, list) else c1
+            args = [c1, *args]
         elif m is AIFI_DeformableDetail:
             c1 = [ch[x] for x in f]  # [fused f3, backbone P2, encoded P5]
             c2 = c1[0]
