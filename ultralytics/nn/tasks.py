@@ -933,6 +933,10 @@ def parse_model(d, ch, verbose=True, warehouse_manager=None):  # model_dict, inp
             c1 = [ch[x] for x in f]  # [finer feature, projected P5]
             c2 = c1[-1]
             args = [c1, *args]
+        elif m is AIFI_DeformableDetail:
+            c1 = [ch[x] for x in f]  # [fused f3, backbone P2, encoded P5]
+            c2 = c1[0]
+            args = [c1, *args]
         elif m in (AIFI_CoupledGraph, AIFI_P5RoutedP3, AIFI_P5RoutedP3V2):
             c1 = [ch[x] for x in f]  # [P3, projected P5]
             c2 = (c1[1], c1[0])  # [encoded P5, refined P3], unpacked by GetIndexOutput
