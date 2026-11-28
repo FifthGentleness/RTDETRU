@@ -139,6 +139,9 @@ LOSS_REGISTRY = {
     'cross_layer_box_distill': (
         'ultralytics.utils.loss_plugins.cross_layer_box_distill_loss.RTDETRDetectionLossCrossLayerBoxDistill'
     ),
+    'late_marginal_coverage': (
+        'ultralytics.utils.loss_plugins.late_marginal_coverage_loss.RTDETRDetectionLossLateMarginalCoverage'
+    ),
 }
 
 # kwargs every plugin receives by default; `loss_params` from the model yaml
