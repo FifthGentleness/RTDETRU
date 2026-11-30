@@ -35,7 +35,7 @@ AP 为 IoU 0.50 到 0.95 的 10 个阈值和 10 类平均，表内单位为百�
 
 相对 B0，D、P、DP 的最佳日志 AP 分别高 **1.467、1.188、2.768 个百分点**，AP50 分别高 **2.202、1.439、3.991 个百分点**。按最佳轮做描述性 2×2 差分，`DP − D − P + B0` 为 AP **+0.113 pp**、AP50 **+0.350 pp**。第 350 轮的 AP 差分为 **+0.414 pp**。P 单独使用时从最佳轮到末轮回落 0.288 pp，组合的回落为 0.037 pp。
 
-来源：[B0 日志](../runs/train/rtdetr_r18_visdrone_baseline2/results.csv)、[D 日志](../runs/train/rtdetr_r18_visdrone_DSAWACGAv5/results.csv)、[P 日志](../runs/train/rtdetr-r18-P2SPDOKMFSV7/results.csv)、[DP 日志](../runs/train/rtdetr-r18-DSAWACGAv5-P2SPDOKMFSV7/results.csv)。
+来源：[B0 日志](../../runs/train/rtdetr_r18_visdrone_baseline2/results.csv)、[D 日志](../../runs/train/rtdetr_r18_visdrone_DSAWACGAv5/results.csv)、[P 日志](../../runs/train/rtdetr-r18-P2SPDOKMFSV7/results.csv)、[DP 日志](../../runs/train/rtdetr-r18-DSAWACGAv5-P2SPDOKMFSV7/results.csv)。
 
 ### 模型阶段与参数
 
@@ -50,7 +50,7 @@ AP 为 IoU 0.50 到 0.95 的 10 个阈值和 10 类平均，表内单位为百�
 - B0/P 的 backbone P2/P3/P4/P5 通道为 64/128/256/512，D/DP 为 128/256/384/384。P 和 DP 将 P2 经 SPD 路径接入 P3 融合。四组都用 P5 上的标准 AIFI，decoder 输入均为 P3/P4/P5，空间尺寸为 80×80、40×40、20×20，隐维 256，8 个注意力头，3 层 decoder，300 个推理 query。P2 的信息在融合后进入解码端。
 - Backbone、AIFI、CCFF/FPN/PAN 输出特征张量。它们的检测表现通过四组结构对照和下游候选覆盖测量。以固定 300 框为预算的阶段 AP 从 Top-300 初始框开始计算。
 
-配置：[B0](../ultralytics/cfg/models/rt-detr/rtdetr-r18.yaml)、[D](../ultralytics/cfg/models/rt-detr/rtdetr-r18-DSAWACGAv5.yaml)、[P](../ultralytics/cfg/models/rt-detr/rtdetr-r18-P2SPDOKMFSV7.yaml)、[DP](../ultralytics/cfg/models/rt-detr/rtdetr-r18-DSAWACGAv5-P2SPDOKMFSV7.yaml)。
+配置：[B0](../../ultralytics/cfg/models/rt-detr/rtdetr-r18.yaml)、[D](../../ultralytics/cfg/models/rt-detr/rtdetr-r18-DSAWACGAv5.yaml)、[P](../../ultralytics/cfg/models/rt-detr/rtdetr-r18-P2SPDOKMFSV7.yaml)、[DP](../../ultralytics/cfg/models/rt-detr/rtdetr-r18-DSAWACGAv5-P2SPDOKMFSV7.yaml)。
 
 ## 2. 全量权重复评与最终指标
 
@@ -398,7 +398,7 @@ D1、D2 直接使用对应层的回归结果和分类头。D3 对应仓库的实
 
 - **双改的互补先出现在候选阶段。** 以 `DP − D − P + B0` 衡量，Top-300 初始框的 AP 和 AP75 差分为 +1.114 和 +1.228 pp，D3 缩小到 +0.124 和 −0.014 pp。DP 的小目标几何 R75 在全候选 → Top-300 时丢失 4.811 pp，D1 补回 2.263 pp，D2/D3 的几何净变化较小。双改相对 B0 的最终 AP 提升覆盖全部 10 类，AP75 上升最大的三类为 bus +8.894 pp（251 个 GT）、tricycle +5.293 pp（1,045 个 GT）、awning-tricycle +3.304 pp（532 个 GT）。
 - **双改的 D3 框仍在改善，分类输出抵消了几何收益。** D2→D3 的边位移中位数 0.441 px。交叉回放的平均边际表明，D3 框给 AP 和 AP75 分别贡献 +0.092 和 +0.045 pp，D3 分类输出分别贡献 −0.332 和 −0.444 pp。固定 D3 框，仅换成 D2 类别、保持来自 D3 的对应类别概率，AP 提高 0.249 pp；固定 D3 类别、仅换成 D2 的对应类别概率，AP 提高 0.087 pp。这份权重应优先追踪类别切换，再查置信排序。BlockSparse 的 D3 定位仍明显增益，按两种分类输出取平均时 AP75 +0.272 pp，D3 分类输出在该权重上的拖累更小。
-- **单改对照说明末层现象依赖权重。** B0 和 D 的最佳权重从 D2 到 D3 分别损失 0.301 和 0.093 pp AP，回放主要指向分类输出。D 的回归中位位移仅 0.0008 px，97.1% 的 query 低于 0.01 px。对 5 张固定图的 1,500 个 query 探查 D3 回归 MLP，97.6% 的 query 在最后一次 ReLU 前 256 维全非正，D 的 D2 为 0%。这支持 D 的 D3 回归接近恒等，失活起点与训练成因仍未知。P 的最佳权重在 D3 提高 0.213 pp AP，框回归贡献约 +0.159 pp。 [回归头激活探查](../runs/diagnostics/rtdetr_core_20261130/probe_bbox_mlp.json)
+- **单改对照说明末层现象依赖权重。** B0 和 D 的最佳权重从 D2 到 D3 分别损失 0.301 和 0.093 pp AP，回放主要指向分类输出。D 的回归中位位移仅 0.0008 px，97.1% 的 query 低于 0.01 px。对 5 张固定图的 1,500 个 query 探查 D3 回归 MLP，97.6% 的 query 在最后一次 ReLU 前 256 维全非正，D 的 D2 为 0%。这支持 D 的 D3 回归接近恒等，失活起点与训练成因仍未知。P 的最佳权重在 D3 提高 0.213 pp AP，框回归贡献约 +0.159 pp。 [回归头激活探查](../../runs/diagnostics/rtdetr_core_20261130/probe_bbox_mlp.json)
 - **极小框仍受候选几何限制。** DP 末层的几何 R75 为 56.299%，全部 38,759 个 GT 中有 16,938 个找不到 IoU≥0.75 的框，另有 2,254 个找不到达到门槛的同类框。短边 <8 px 组末层几何 R75 只有 31.465%，与该组同类 R75 27.674% 一起说明，高 IoU 定位和分类需要分别验收。
 
 ## 7. 历史改进变体与下一轮优先级
@@ -421,7 +421,7 @@ D1、D2 直接使用对应层的回归结果和分类头。D3 对应仓库的实
 | Decoder-P2Proposal32 | 29.156 @ 103 | 105 / 29.150 | −0.970 | 当前日志只覆盖早中期，近窗落后 DP 和 BlockSparse |
 | CGQS | 27.408 @ 76 | 77 / 27.391 | −1.155 | 同一 e77 权重改回仅分类分数选 query，AP +0.4003 pp，小目标初始几何 R75 +0.6040 pp |
 
-来源：[完整变体复盘](FSV7_全量训练结果与失败复盘_20261106.md)、[v4/IoUOnly 消融](../runs/diagnostics/fsv7_dsaw_iouonly_20261118/analysis.md)、[Edge 检查点核对](../runs/diagnostics/fsv7_dsaw_v4_best/edge_checkpoints_report.md)、[P3EdgeRefine 同权重诊断](../runs/diagnostics/p3edgerefine_epoch120/report.md)、[CGQS 同权重诊断](../runs/diagnostics/cgqs_epoch77/report.md)。
+来源：[完整变体复盘](../FSV7_训练成绩与阶段诊断.md#5-逐变体走势与历史判断)、[v4/IoUOnly 消融](../../runs/diagnostics/fsv7_dsaw_iouonly_20261118/analysis.md)、[Edge 检查点核对](../../runs/diagnostics/fsv7_dsaw_v4_best/edge_checkpoints_report.md)、[P3EdgeRefine 同权重诊断](../../runs/diagnostics/p3edgerefine_epoch120/report.md)、[CGQS 同权重诊断](../../runs/diagnostics/cgqs_epoch77/report.md)。
 
 ### 第一优先级：保留 D3 框，先验证 D2 分类输出
 
@@ -433,15 +433,15 @@ D1、D2 直接使用对应层的回归结果和分类头。D3 对应仓库的实
 
 如果下一轮需要结构消融，选择 **在 DP 的 P5 AIFI 位置复现 BlockSparse V1**。历史 350 轮中它有 347 个同轮 AP 高于 DP，最后 20 轮平均 AP 为 31.912%，DP 为 31.779%。峰值 AP 高 **0.246 pp**，同协议冻结复评的 AP75 由 **33.051% 升至 33.548%**，约 **+0.497 pp**。第 350 轮单点低 0.022 pp，峰值和末段均值给出了不同时间尺度的表现。它的总参数仍为 17,612,100。源码在 P5 的 20×20 网格上将连续 4 个 token 分为一块，八个头共用块均值路由，保留 top-4 块及自身。实现仍构造稠密注意力分数矩阵，实际延迟需要单测。
 
-在同一份 DP 初始化、训练计划和数据划分上，设置「稠密 / V1 稀疏掩码」×「位置编码仅进 Q/K / 也进入 V 与残差」四组。固定 300 query、P3/P4/P5 和原生损失，先用同轮窗口检查 AP、AP75、小目标几何及同类 R75。选定机制后，以相同训练预算和至少 3 个配对种子报告均值、分散程度及末 20 轮均值。P5RoutedP3 可作为结构备选。 [BlockSparse 权重复评](../runs/diagnostics/fsv7_loss_headroom/summary.json) · [BlockSparse 源码](../ultralytics/nn/extra_modules/aifi_block_sparse.py)
+在同一份 DP 初始化、训练计划和数据划分上，设置「稠密 / V1 稀疏掩码」×「位置编码仅进 Q/K / 也进入 V 与残差」四组。固定 300 query、P3/P4/P5 和原生损失，先用同轮窗口检查 AP、AP75、小目标几何及同类 R75。选定机制后，以相同训练预算和至少 3 个配对种子报告均值、分散程度及末 20 轮均值。P5RoutedP3 可作为结构备选。 [BlockSparse 权重复评](../../runs/diagnostics/fsv7_loss_headroom/summary.json) · [BlockSparse 源码](../../ultralytics/nn/extra_modules/aifi_block_sparse.py)
 
 ### 后续定位实验：先验证小框边界，再验证候选补充
 
-DP 的旧审计用 GT 对 5,803 个已匹配、同类、IoU 在 `[0.60,0.85)` 的 8–16 px 小目标框逐边修正，每边最多 0.5 px。1,735 个框跨过 IoU 0.75，复算 AP **+1.663 pp**、AP75 **+3.102 pp**、AP50 **+0.008 pp**。该反事实说明半像素误差在特定目标上足以改变严格 IoU 下的匹配。对 <8 px 组，问题还延伸到候选几何本身，15,220 个目标中有 10,431 个在末层缺少任何 IoU≥0.75 的框。冻结 TP 标记的质量排序反事实同样显示空间，但两类反事实均用到了 GT，训练收益仍需跑实验确认。 [DP 权重误差审计](../runs/diagnostics/fsv7_weight_audit_20261118/report.md)
+DP 的旧审计用 GT 对 5,803 个已匹配、同类、IoU 在 `[0.60,0.85)` 的 8–16 px 小目标框逐边修正，每边最多 0.5 px。1,735 个框跨过 IoU 0.75，复算 AP **+1.663 pp**、AP75 **+3.102 pp**、AP50 **+0.008 pp**。该反事实说明半像素误差在特定目标上足以改变严格 IoU 下的匹配。对 <8 px 组，问题还延伸到候选几何本身，15,220 个目标中有 10,431 个在末层缺少任何 IoU≥0.75 的框。冻结 TP 标记的质量排序反事实同样显示空间，但两类反事实均用到了 GT，训练收益仍需跑实验确认。 [DP 权重误差审计](../../runs/diagnostics/fsv7_weight_audit_20261118/report.md)
 
-下一步保留原 matcher、VFL 和 GIoU，从同一后期权重分叉，先做 **只开末层的小框定向边界监督**，关注短边 8–16 px、IoU 0.60–0.85 的同类预测，以及第 3 层回归头的激活、逐 query 边位移、新增与跌破 .75 的数量。若 AP75 与分组同类 R75 形成一致改善，再独立开启 encoder 边界监督或未被覆盖 GT 的候选补充。仓库已有 `LateMarginalCoverage`，其中末层边界、encoder 边界与候选补充可逐项打开，现阶段只有实现证据。记录 8–16 px 组的 AP75 和几何/同类 R75，同时记录 <8 px 的全候选与 Top-300 R50/R75，避免中等小框改善掩盖极小框退化。 [LateMarginalCoverage 实现](../ultralytics/utils/loss_plugins/late_marginal_coverage_loss.py)
+下一步保留原 matcher、VFL 和 GIoU，从同一后期权重分叉，先做 **只开末层的小框定向边界监督**，关注短边 8–16 px、IoU 0.60–0.85 的同类预测，以及第 3 层回归头的激活、逐 query 边位移、新增与跌破 .75 的数量。若 AP75 与分组同类 R75 形成一致改善，再独立开启 encoder 边界监督或未被覆盖 GT 的候选补充。仓库已有 `LateMarginalCoverage`，其中末层边界、encoder 边界与候选补充可逐项打开，现阶段只有实现证据。记录 8–16 px 组的 AP75 和几何/同类 R75，同时记录 <8 px 的全候选与 Top-300 R50/R75，避免中等小框改善掩盖极小框退化。 [LateMarginalCoverage 实现](../../ultralytics/utils/loss_plugins/late_marginal_coverage_loss.py)
 
-保持原始分类分数 Top-300 作为 query 对照。冻结 BlockSparse 的离线筛查里，前 1000 候选做 NMS 0.75 后小目标初始 R50 高约 0.45 pp，R75 低约 1.59 pp；给 P3 统一提分的收益很小。候选支路若要进训练，应先在 300 名额不变时同时改善小目标 R50/R75，控制中目标损失，再验证 decoder AP75 和最终 AP。损失路线若沿用 v4，优先补齐「保留 v4 分类与 L1 加权，仅把混合几何改回纯 GIoU」的同预算对照，再决定是否叠加结构改进。 [离线 query 筛查](../runs/diagnostics/query_selection_comparison.md) · [v4/IoUOnly 消融](../runs/diagnostics/fsv7_dsaw_iouonly_20261118/analysis.md)
+保持原始分类分数 Top-300 作为 query 对照。冻结 BlockSparse 的离线筛查里，前 1000 候选做 NMS 0.75 后小目标初始 R50 高约 0.45 pp，R75 低约 1.59 pp；给 P3 统一提分的收益很小。候选支路若要进训练，应先在 300 名额不变时同时改善小目标 R50/R75，控制中目标损失，再验证 decoder AP75 和最终 AP。损失路线若沿用 v4，优先补齐「保留 v4 分类与 L1 加权，仅把混合几何改回纯 GIoU」的同预算对照，再决定是否叠加结构改进。 [离线 query 筛查](../../runs/diagnostics/query_selection_comparison.md) · [v4/IoUOnly 消融](../../runs/diagnostics/fsv7_dsaw_iouonly_20261118/analysis.md)
 
 ## 8. 原始结果与复现
 
@@ -449,13 +449,13 @@ DP 的旧审计用 GT 对 5,803 个已匹配、同类、IoU 在 `[0.60,0.85)` �
 
 | 组别 | 最佳权重统计 | 末轮权重统计 | 最佳权重中间结果 | D2/D3 交叉回放 |
 |---|---|---|---|---|
-| B0 | [JSON](../runs/diagnostics/rtdetr_core_20261130/baseline2.json) | [JSON](../runs/diagnostics/rtdetr_core_20261130/baseline2_last.json) | [NPZ](../runs/diagnostics/rtdetr_core_20261130/baseline2.npz) | [JSON](../runs/diagnostics/rtdetr_core_20261130/baseline2_layer_replay.json) |
-| D | [JSON](../runs/diagnostics/rtdetr_core_20261130/DSAWACGAv5.json) | [JSON](../runs/diagnostics/rtdetr_core_20261130/DSAWACGAv5_last.json) | [NPZ](../runs/diagnostics/rtdetr_core_20261130/DSAWACGAv5.npz) | [JSON](../runs/diagnostics/rtdetr_core_20261130/DSAWACGAv5_layer_replay.json) |
-| P | [JSON](../runs/diagnostics/rtdetr_core_20261130/P2SPDOKMFSV7.json) | [JSON](../runs/diagnostics/rtdetr_core_20261130/P2SPDOKMFSV7_last.json) | [NPZ](../runs/diagnostics/rtdetr_core_20261130/P2SPDOKMFSV7.npz) | [JSON](../runs/diagnostics/rtdetr_core_20261130/P2SPDOKMFSV7_layer_replay.json) |
-| DP | [JSON](../runs/diagnostics/rtdetr_core_20261130/combined.json) | [JSON](../runs/diagnostics/rtdetr_core_20261130/combined_last.json) | [NPZ](../runs/diagnostics/rtdetr_core_20261130/combined.npz) | [JSON](../runs/diagnostics/rtdetr_core_20261130/combined_layer_replay.json) |
-| BlockSparse | [JSON](../runs/diagnostics/rtdetr_core_20261130/BlockSparse.json) | — | [NPZ](../runs/diagnostics/rtdetr_core_20261130/BlockSparse.npz) | [JSON](../runs/diagnostics/rtdetr_core_20261130/BlockSparse_layer_replay.json) |
+| B0 | [JSON](../../runs/diagnostics/rtdetr_core_20261130/baseline2.json) | [JSON](../../runs/diagnostics/rtdetr_core_20261130/baseline2_last.json) | [NPZ](../../runs/diagnostics/rtdetr_core_20261130/baseline2.npz) | [JSON](../../runs/diagnostics/rtdetr_core_20261130/baseline2_layer_replay.json) |
+| D | [JSON](../../runs/diagnostics/rtdetr_core_20261130/DSAWACGAv5.json) | [JSON](../../runs/diagnostics/rtdetr_core_20261130/DSAWACGAv5_last.json) | [NPZ](../../runs/diagnostics/rtdetr_core_20261130/DSAWACGAv5.npz) | [JSON](../../runs/diagnostics/rtdetr_core_20261130/DSAWACGAv5_layer_replay.json) |
+| P | [JSON](../../runs/diagnostics/rtdetr_core_20261130/P2SPDOKMFSV7.json) | [JSON](../../runs/diagnostics/rtdetr_core_20261130/P2SPDOKMFSV7_last.json) | [NPZ](../../runs/diagnostics/rtdetr_core_20261130/P2SPDOKMFSV7.npz) | [JSON](../../runs/diagnostics/rtdetr_core_20261130/P2SPDOKMFSV7_layer_replay.json) |
+| DP | [JSON](../../runs/diagnostics/rtdetr_core_20261130/combined.json) | [JSON](../../runs/diagnostics/rtdetr_core_20261130/combined_last.json) | [NPZ](../../runs/diagnostics/rtdetr_core_20261130/combined.npz) | [JSON](../../runs/diagnostics/rtdetr_core_20261130/combined_layer_replay.json) |
+| BlockSparse | [JSON](../../runs/diagnostics/rtdetr_core_20261130/BlockSparse.json) | — | [NPZ](../../runs/diagnostics/rtdetr_core_20261130/BlockSparse.npz) | [JSON](../../runs/diagnostics/rtdetr_core_20261130/BlockSparse_layer_replay.json) |
 
-固定 D3 框的类别与排序回放另见 [DP](../runs/diagnostics/rtdetr_core_20261130/combined_class_ranking_replay.json) 和 [BlockSparse](../runs/diagnostics/rtdetr_core_20261130/BlockSparse_class_ranking_replay.json)。历史 [B0/DP 权重诊断](../runs/diagnostics/v7_vs_baselinev2/stages.json) 以 SHA256 对齐，同一权重的末层 AP/AP50/AP75 与本次至表中精度一致。
+固定 D3 框的类别与排序回放另见 [DP](../../runs/diagnostics/rtdetr_core_20261130/combined_class_ranking_replay.json) 和 [BlockSparse](../../runs/diagnostics/rtdetr_core_20261130/BlockSparse_class_ranking_replay.json)。历史 [B0/DP 权重诊断](../../runs/diagnostics/v7_vs_baselinev2/stages.json) 以 SHA256 对齐，同一权重的末层 AP/AP50/AP75 与本次至表中精度一致。
 
 在仓库根目录执行。运行环境为 Python 的 `RTDETR` conda 环境、PyTorch 2.0.1+cu118、OpenCV 5.0.0。
 
