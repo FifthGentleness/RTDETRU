@@ -27,6 +27,9 @@ import importlib
 
 # name -> full dotted path of the loss class
 LOSS_REGISTRY = {
+    'decoder_class_margin': (
+        'ultralytics.utils.loss_plugins.decoder_class_margin_loss.RTDETRDetectionLossDecoderClassMargin'
+    ),
     'wh_ratio_aux': 'ultralytics.utils.loss_plugins.wh_ratio_aux_loss.RTDETRDetectionLossWHRatioAux',
     'sqa': 'ultralytics.utils.loss_plugins.sqa_loss.RTDETRDetectionLossSQA',
     'sqa_v2': 'ultralytics.utils.loss_plugins.sqa_v2_loss.RTDETRDetectionLossSQAv2',

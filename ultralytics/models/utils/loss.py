@@ -302,7 +302,7 @@ class DETRLoss(nn.Module):
         #     loss.update(self._get_loss_mask(masks, gt_mask, match_indices, postfix))
         return loss
 
-    def forward(self, pred_bboxes, pred_scores, batch, postfix='', **kwargs):
+    def forward(self, pred_bboxes, pred_scores, batch, postfix='', *, final_match_indices=None, **kwargs):
         """
         Args:
             pred_bboxes (torch.Tensor): [l, b, query, 4]
@@ -323,7 +323,7 @@ class DETRLoss(nn.Module):
                                     gt_cls,
                                     gt_groups,
                                     postfix=postfix,
-                                    match_indices=match_indices)
+                                    match_indices=match_indices if final_match_indices is None else final_match_indices)
 
         if self.aux_loss:
             total_loss.update(
@@ -341,7 +341,7 @@ class RTDETRDetectionLoss(DETRLoss):
     an additional denoising training loss when provided with denoising metadata.
     """
 
-    def forward(self, preds, batch, dn_bboxes=None, dn_scores=None, dn_meta=None):
+    def forward(self, preds, batch, dn_bboxes=None, dn_scores=None, dn_meta=None, *, final_match_indices=None):
         """
         Forward pass to compute the detection loss.
 
@@ -351,12 +351,14 @@ class RTDETRDetectionLoss(DETRLoss):
             dn_bboxes (torch.Tensor, optional): Denoising bounding boxes. Default is None.
             dn_scores (torch.Tensor, optional): Denoising scores. Default is None.
             dn_meta (dict, optional): Metadata for denoising. Default is None.
+            final_match_indices (list, optional): Reuse the final regular assignment for an additional training loss.
+                Intermediate and encoder predictions still receive their own assignments.
 
         Returns:
             (dict): Dictionary containing the total loss and, if applicable, the denoising loss.
         """
         pred_bboxes, pred_scores = preds
-        total_loss = super().forward(pred_bboxes, pred_scores, batch)
+        total_loss = super().forward(pred_bboxes, pred_scores, batch, final_match_indices=final_match_indices)
 
         # Check for denoising metadata to compute denoising training loss
         if dn_meta is not None:
