@@ -10,6 +10,7 @@ from .aifi_muvit import *
 from .aifi_dfa import *
 from .aifi_dwsa import AIFI_DWSA
 from .aifi_directional_relation import AIFI_DirectionalRelation
+from .aifi_p4_center_surround import AIFI_P4CenterSurround
 from .aifi_spatial_prior import AIFI_SpatialPrior
 from .aifi_binary_attention import *
 from .aifi_block_sparse import *

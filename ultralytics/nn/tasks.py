@@ -929,7 +929,7 @@ def parse_model(d, ch, verbose=True, warehouse_manager=None):  # model_dict, inp
             c1 = [ch[x] for x in f]
             c2 = args[0]
             args = [c1, *args]
-        elif m in (AIFI_P3Subcell, AIFI_DirectionalRelation):
+        elif m in (AIFI_P3Subcell, AIFI_DirectionalRelation, AIFI_P4CenterSurround):
             c1 = [ch[x] for x in f]  # [finer feature, projected P5]
             c2 = c1[-1]
             args = [c1, *args]
