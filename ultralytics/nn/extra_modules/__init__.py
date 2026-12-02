@@ -11,6 +11,8 @@ from .aifi_dfa import *
 from .aifi_dwsa import AIFI_DWSA
 from .aifi_directional_relation import AIFI_DirectionalRelation
 from .aifi_p4_center_surround import AIFI_P4CenterSurround
+from .aifi_p2_contrast import AIFI_P2Contrast
+from .aifi_scale_transport import AIFI_ScaleTransport
 from .aifi_spatial_prior import AIFI_SpatialPrior
 from .aifi_binary_attention import *
 from .aifi_block_sparse import *
@@ -140,6 +142,7 @@ from .decoder_cir import *
 from .aifi_token_swap import *
 from .decoder_p3_edge_refine import *
 from .decoder_p3_edge_read import *
+from .decoder_class_fusion import RTDETRDecoderClassFusion
 from .decoder_p2_proposal import RTDETRDecoderP2Proposal
 from .decoder_p2_proposal_v2 import RTDETRDecoderP2ProposalV2
 from .decoder_hybrid_iou import RTDETRDecoderHybridIoU

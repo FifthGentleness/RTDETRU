@@ -945,6 +945,14 @@ def parse_model(d, ch, verbose=True, warehouse_manager=None):  # model_dict, inp
             c1 = [ch[x] for x in f]  # [P3, projected P5]
             c2 = (c1[1], c1[0])  # [encoded P5, refined P3], unpacked by GetIndexOutput
             args = [c1, *args]
+        elif m is AIFI_P2Contrast:
+            c1 = [ch[x] for x in f]  # [P2, P3, projected P5]
+            c2 = (c1[2], c1[1])
+            args = [c1, *args]
+        elif m is AIFI_ScaleTransport:
+            c1 = [ch[x] for x in f]  # [P3, P4, projected P5]
+            c2 = (c1[2], c1[0])  # [encoded P5, refined P3]
+            args = [c1, *args]
         elif m in (AIFI_SLGM, AIFI_BlockSparseSLGM, AIFI_BlockSparseTokenSwap, AIFI_BlockSparsePola, AIFI_DWSA, AIFI_mHCPFBSA):
             c2 = ch[f]
             args = [ch[f], *args]
@@ -977,7 +985,7 @@ def parse_model(d, ch, verbose=True, warehouse_manager=None):  # model_dict, inp
                 args[2] = make_divisible(min(args[2], max_channels) * width, 8)
         elif m in (RTDETRDecoderCIR, RTDETRDecoderP3EdgeRefine, RTDETRDecoderP3EdgeRead,
                    RTDETRDecoderQuerySupplement, RTDETRDecoderP2Proposal,
-                   RTDETRDecoderP2ProposalV2, RTDETRDecoderHybridIoU):
+                   RTDETRDecoderP2ProposalV2, RTDETRDecoderHybridIoU, RTDETRDecoderClassFusion):
             args.insert(1, [ch[x] for x in f])
         elif m is Fusion:
             args[0] = d[args[0]]
