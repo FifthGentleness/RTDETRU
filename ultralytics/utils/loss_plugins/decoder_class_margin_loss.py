@@ -48,7 +48,17 @@ class RTDETRDetectionLossDecoderClassMargin(RTDETRDetectionLoss):
         # The stack starts with the encoder. Native evaluation returns only one decoder layer.
         if not self.margin_gain or scores.shape[0] < 3 or self.nc < 2:
             return super().forward(preds, batch, dn_bboxes, dn_scores, dn_meta)
-        matches = self.matcher(boxes[-1], scores[-1], batch['bboxes'], batch['cls'], batch['gt_groups'])
-        losses = super().forward(preds, batch, dn_bboxes, dn_scores, dn_meta, final_match_indices=matches)
+
+        final_boxes_ptr = boxes[-1].data_ptr()
+        final_matches = []
+
+        def record_final_match(_matcher, inputs, assignment):
+            # Native loss indexes the stack again, producing a view of the same D3 storage.
+            if inputs[0].data_ptr() == final_boxes_ptr and inputs[2] is batch['bboxes']:
+                final_matches.append(assignment)
+
+        with self.matcher.register_forward_hook(record_final_match):
+            losses = super().forward(preds, batch, dn_bboxes, dn_scores, dn_meta)
+        matches, = final_matches
         losses['loss_class_margin'] = self._margin_loss(boxes, scores, batch, matches)
         return losses

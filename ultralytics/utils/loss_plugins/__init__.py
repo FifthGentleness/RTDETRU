@@ -27,9 +27,7 @@ import importlib
 
 # name -> full dotted path of the loss class
 LOSS_REGISTRY = {
-    'decoder_class_margin': (
-        'ultralytics.utils.loss_plugins.decoder_class_margin_loss.RTDETRDetectionLossDecoderClassMargin'
-    ),
+    'decoder_class_margin': 'ultralytics.utils.loss_plugins.decoder_class_margin_loss.RTDETRDetectionLossDecoderClassMargin',
     'wh_ratio_aux': 'ultralytics.utils.loss_plugins.wh_ratio_aux_loss.RTDETRDetectionLossWHRatioAux',
     'sqa': 'ultralytics.utils.loss_plugins.sqa_loss.RTDETRDetectionLossSQA',
     'sqa_v2': 'ultralytics.utils.loss_plugins.sqa_v2_loss.RTDETRDetectionLossSQAv2',
@@ -101,9 +99,7 @@ LOSS_REGISTRY = {
     # DSAW-v4: segmented geometry (IoU-gated GIoU/InnerInterpIoU blend) +
     # decoupled weights (L1 softened, IoU branch unsoftened by default).
     'dsaw_v4': 'ultralytics.utils.loss_plugins.dsaw_v4_loss.RTDETRDetectionLossDSAWV4',
-    'dsaw_candidate_focus': (
-        'ultralytics.utils.loss_plugins.dsaw_candidate_focus_loss.RTDETRDetectionLossDSAWCandidateFocus'
-    ),
+    'dsaw_candidate_focus': 'ultralytics.utils.loss_plugins.dsaw_candidate_focus_loss.RTDETRDetectionLossDSAWCandidateFocus',
     'dsaw_v4_giou': 'ultralytics.utils.loss_plugins.dsaw_v4_giou_loss.RTDETRDetectionLossDSAWV4GIoU',
     'dsaw_v4_iou_only': 'ultralytics.utils.loss_plugins.dsaw_v4_iou_only_loss.RTDETRDetectionLossDSAWV4IoUOnly',
     'dsaw_v4_edge': 'ultralytics.utils.loss_plugins.dsaw_v4_edge_loss.RTDETRDetectionLossDSAWV4Edge',
@@ -139,12 +135,8 @@ LOSS_REGISTRY = {
     'xfcwcas': 'ultralytics.utils.loss_plugins.xb8_loss.RTDETRDetectionLossXFCWCAS',
     'xsizeq': 'ultralytics.utils.loss_plugins.xb8_loss.RTDETRDetectionLossXSizeQ',
     'vbgk': 'ultralytics.utils.loss_plugins.vbgk_loss.RTDETRDetectionLossVBGK',
-    'cross_layer_box_distill': (
-        'ultralytics.utils.loss_plugins.cross_layer_box_distill_loss.RTDETRDetectionLossCrossLayerBoxDistill'
-    ),
-    'late_marginal_coverage': (
-        'ultralytics.utils.loss_plugins.late_marginal_coverage_loss.RTDETRDetectionLossLateMarginalCoverage'
-    ),
+    'cross_layer_box_distill': 'ultralytics.utils.loss_plugins.cross_layer_box_distill_loss.RTDETRDetectionLossCrossLayerBoxDistill',
+    'late_marginal_coverage': 'ultralytics.utils.loss_plugins.late_marginal_coverage_loss.RTDETRDetectionLossLateMarginalCoverage',
 }
 
 # kwargs every plugin receives by default; `loss_params` from the model yaml
