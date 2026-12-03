@@ -143,6 +143,7 @@ from .aifi_token_swap import *
 from .decoder_p3_edge_refine import *
 from .decoder_p3_edge_read import *
 from .decoder_class_fusion import RTDETRDecoderClassFusion
+from .decoder_fine_grid import RTDETRDecoderFineGrid
 from .decoder_p2_proposal import RTDETRDecoderP2Proposal
 from .decoder_p2_proposal_v2 import RTDETRDecoderP2ProposalV2
 from .decoder_hybrid_iou import RTDETRDecoderHybridIoU
