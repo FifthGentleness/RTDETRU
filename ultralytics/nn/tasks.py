@@ -937,8 +937,8 @@ def parse_model(d, ch, verbose=True, warehouse_manager=None):  # model_dict, inp
             c1 = [ch[x] for x in f] if isinstance(f, (list, tuple)) else ch[f]
             c2 = c1[-1] if isinstance(c1, list) else c1
             args = [c1, *args]
-        elif m is AIFI_DeformableDetail:
-            c1 = [ch[x] for x in f]  # [fused f3, backbone P2, encoded P5]
+        elif m in (AIFI_DeformableDetail, AIFI_PhaseReadout):
+            c1 = [ch[x] for x in f]  # Fused f3 is the first input and sets the output width.
             c2 = c1[0]
             args = [c1, *args]
         elif m in (AIFI_CoupledGraph, AIFI_P5RoutedP3, AIFI_P5RoutedP3V2):

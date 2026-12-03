@@ -1,0 +1,34 @@
+# VisDrone FSV7 with a two-scale AIFI: encode P5, then read it at fused f3 before PAN.
+nc: 10
+scales:
+  l: [1.00, 1.00, 1024]
+
+backbone:
+  - [-1, 1, Conv, [64, 3, 2]]                       # 0
+  - [-1, 1, Conv, [128, 3, 2]]                      # 1
+  - [-1, 1, C2f_DSAWACGA_v5, [128]]                 # 2, P2
+  - [-1, 1, Conv, [256, 3, 2]]                      # 3
+  - [-1, 1, C2f_DSAWACGA_v5, [256]]                 # 4, P3
+  - [-1, 1, Conv, [384, 3, 2]]                      # 5
+  - [-1, 1, C2f_DSAWACGA_v5, [384]]                 # 6, P4
+  - [-1, 1, Conv, [384, 3, 2]]                      # 7
+  - [-1, 3, C2f_DSAWACGA_v5, [384]]                 # 8, P5
+
+head:
+  - [-1, 1, Conv, [256, 1, 1, None, 1, 1, False]]   # 9
+  - [-1, 1, AIFI_BlockSparse, [1024, 8]]            # 10, P5 semantic memory
+  - [-1, 1, Conv, [256, 1, 1]]                      # 11, Y5
+  - [-1, 1, nn.Upsample, [None, 2, nearest]]         # 12
+  - [6, 1, Conv, [256, 1, 1, None, 1, 1, False]]    # 13
+  - [[-2, -1], 1, Concat, [1]]                      # 14
+  - [-1, 3, RepC3, [256, 0.5]]                      # 15
+  - [-1, 1, Conv, [256, 1, 1]]                      # 16, Y4
+  - [[2, 4, 16], 1, CCFFP2V7, [256, 128]]           # 17, fused f3
+  - [[17, 10], 1, AIFI_PhaseReadout, [96, 4]]        # 18, stride-8 AIFI readout
+  - [-1, 1, Conv, [256, 3, 2]]                      # 19
+  - [[-1, 16], 1, Concat, [1]]                      # 20
+  - [-1, 3, RepC3, [256, 0.5]]                      # 21, f4
+  - [-1, 1, Conv, [256, 3, 2]]                      # 22
+  - [[-1, 11], 1, Concat, [1]]                      # 23
+  - [-1, 3, RepC3, [256, 0.5]]                      # 24, f5
+  - [[18, 21, 24], 1, RTDETRDecoder, [nc, 256, 300, 4, 8, 3]]  # 25
