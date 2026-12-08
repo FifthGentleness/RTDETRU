@@ -1252,7 +1252,8 @@ def parse_model(d, ch, verbose=True, warehouse_manager=None):  # model_dict, inp
             m_ = m
             m_.backbone = True
         else:
-            m_ = nn.Sequential(*(m(*args) for _ in range(n))) if n > 1 else m(*args)  # module
+            kwargs = d.get('decoder_class_fusion', {}) if m is RTDETRDecoderClassFusion else {}
+            m_ = nn.Sequential(*(m(*args, **kwargs) for _ in range(n))) if n > 1 else m(*args, **kwargs)  # module
             t = str(m)[8:-2].replace('__main__.', '')  # module type
         
         m_.np = sum(x.numel() for x in m_.parameters())  # number params

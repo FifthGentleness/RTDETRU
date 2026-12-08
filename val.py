@@ -1,7 +1,7 @@
+import argparse
 import warnings
 warnings.filterwarnings('ignore')
 import os
-import sys
 import numpy as np
 from prettytable import PrettyTable
 from ultralytics import RTDETR
@@ -18,13 +18,19 @@ def get_weight_size(path):
     return f'{stats.st_size / 1024 / 1024:.1f}'
 
 if __name__ == '__main__':
-    if len(sys.argv) < 2:
-        print("Usage: python val.py <model_path>")
-        print("Example: python val.py runs/train/rtdetr_r18_visdrone_baseline/weights/best.pt")
-        sys.exit(1)
+    parser = argparse.ArgumentParser(description='Validate an RT-DETR checkpoint.')
+    parser.add_argument('weights', help='Path to the trained .pt checkpoint.')
+    parser.add_argument('--cfg', metavar='MODEL_YAML', help='Optional model YAML to use with the checkpoint.')
+    args = parser.parse_args()
 
-    model_path = sys.argv[1]
-    model = RTDETR(model_path) # 选择训练好的权重路径
+    model_path = args.weights
+    model = RTDETR(model_path)
+    if args.cfg:
+        configured_model = RTDETR(args.cfg)
+        configured_model.model.load_state_dict(model.model.state_dict())
+        configured_model.model.names = model.model.names
+        model = configured_model
+
     result = model.val(data='./dataset/data.yaml',
                       split='val', # split可以选择train、val、test 根据自己的数据集情况来选择.
                       imgsz=640,
