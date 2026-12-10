@@ -6,7 +6,7 @@ scales:
   l: [1.00, 1.00, 1024]
 
 decoder_class_fusion:
-  inference_queries: 684  # Candidates sent through all decoder layers in validation and prediction.
+  inference_queries: 780  # Candidates sent through all decoder layers in validation and prediction.
   output_topk: 300  # Select this many D3 boxes before fusing their scores. Use null to keep all.
   d2_weight: 0.60  # Weight of the penultimate layer's classification probability.
   d3_weight: 0.40  # Weight of the final layer's classification probability. The two weights sum to 1.

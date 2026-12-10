@@ -21,6 +21,8 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='Validate an RT-DETR checkpoint.')
     parser.add_argument('weights', help='Path to the trained .pt checkpoint.')
     parser.add_argument('--cfg', metavar='MODEL_YAML', help='Optional model YAML to use with the checkpoint.')
+    parser.add_argument('--data', default='./dataset/data.yaml', metavar='DATA_YAML', help='Dataset YAML path.')
+    parser.add_argument('--split', choices=('train', 'val', 'test'), default='val', help='Dataset split to evaluate.')
     args = parser.parse_args()
 
     model_path = args.weights
@@ -31,8 +33,8 @@ if __name__ == '__main__':
         configured_model.model.names = model.model.names
         model = configured_model
 
-    result = model.val(data='./dataset/data.yaml',
-                      split='val', # split可以选择train、val、test 根据自己的数据集情况来选择.
+    result = model.val(data=args.data,
+                      split=args.split,
                       imgsz=640,
                       batch=4,
                     #   save_json=True, # if you need to cal coco metrice
