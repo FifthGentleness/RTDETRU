@@ -6,6 +6,8 @@ predicting a distribution per side. Here the bin evidence comes from an image pa
 and the native RT-DETR coordinate losses supervise its expected displacement.
 """
 
+import math
+
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -55,12 +57,13 @@ class BoxGridReadout(nn.Module):
         return 0.5 * (mass[..., 4] - mass[..., 0]) + 0.2 * (mass[..., 3] - mass[..., 1])
 
     @staticmethod
-    def apply_offsets(coarse, offsets):
+    def apply_offsets(coarse, offsets, refine_mask=None):
         center, size = coarse.float().split(2, -1)
         near, far = offsets.split(2, -1)
         center = (center + size * (near + far) * 0.5).clamp(0, 1)
         size = (size * (1 + far - near)).clamp(1e-6, 1)
-        return torch.cat((center, size), -1).to(coarse.dtype)
+        refined = torch.cat((center, size), -1).to(coarse.dtype)
+        return refined if refine_mask is None else torch.where(refine_mask, refined, coarse)
 
 
 class RTDETRDecoderFineGrid(RTDETRDecoder):
@@ -74,10 +77,24 @@ class RTDETRDecoderFineGrid(RTDETRDecoder):
         options = dict(options or {})
         detail_dim = options.pop("detail_dim", 32)
         use_detail = options.pop("use_detail", True)
+        detail_layers = options.pop("detail_layers", (2, 3))
+        self.small_box_size = options.pop("small_box_size", None)
         self.score_mode = options.pop("score_mode", "adaptive")
         if options or detail_dim < 1 or self.score_mode not in ("native", "fixed", "adaptive"):
             raise ValueError("Invalid FineGrid options")
-        self.readouts = nn.ModuleList(BoxGridReadout(c, hd, detail_dim) for c in ch[3:] if use_detail)
+        if (not isinstance(detail_layers, (list, tuple)) or
+                any(type(layer) is not int or layer not in (2, 3) for layer in detail_layers) or
+                len(set(detail_layers)) != len(detail_layers)):
+            raise ValueError("detail_layers must contain distinct decoder layer numbers from [2, 3]")
+        if self.small_box_size is not None and (
+                type(self.small_box_size) not in (int, float) or
+                not math.isfinite(self.small_box_size) or self.small_box_size <= 0):
+            raise ValueError("small_box_size must be a positive length in input pixels")
+        # Keep D2 and D3 at their existing state-dict indices.
+        self.readouts = nn.ModuleList(
+            BoxGridReadout(c, hd, detail_dim) if layer in detail_layers else None
+            for layer, c in enumerate(ch[3:], start=2)
+        ) if use_detail else nn.ModuleList()
         if self.score_mode == "adaptive":
             self.score_gate = nn.Linear(hd, nc)
             nn.init.zeros_(self.score_gate.weight)
@@ -87,6 +104,11 @@ class RTDETRDecoderFineGrid(RTDETRDecoder):
         from ultralytics.models.utils.ops import get_cdn_group
 
         feats, shapes = self._get_encoder_input(x[:3])
+        small_box_size = getattr(self, "small_box_size", None)
+        max_box_area = None
+        if small_box_size is not None:
+            f3_height, f3_width = shapes[0]
+            max_box_area = small_box_size ** 2 / (64 * f3_height * f3_width)  # F3 has stride 8.
         dn_embed, dn_bbox, attn_mask, dn_meta = get_cdn_group(
             batch, self.nc, self.num_queries, self.denoising_class_embed.weight, self.num_denoising,
             self.label_noise_ratio, self.box_noise_scale, self.training)
@@ -103,11 +125,14 @@ class RTDETRDecoderFineGrid(RTDETRDecoder):
                 # Native look-forward-twice supervision keeps a path to the preceding regression head.
                 reported = (delta + inverse_sigmoid(previous_box)).sigmoid()
             refined = coarse
-            if i > 0 and len(self.readouts):
-                readout = self.readouts[i - 1]
+            readout = self.readouts[i - 1] if i > 0 and len(self.readouts) else None
+            if readout is not None:
                 offsets = readout(x[i + 2], query, coarse)
-                refined = readout.apply_offsets(coarse, offsets)
-                reported = readout.apply_offsets(reported, offsets) if self.training else refined
+                refine_mask = None
+                if max_box_area is not None:
+                    refine_mask = coarse[..., 2:].detach().float().prod(-1, keepdim=True) < max_box_area
+                refined = readout.apply_offsets(coarse, offsets, refine_mask)
+                reported = readout.apply_offsets(reported, offsets, refine_mask) if self.training else refined
 
             logits = self.dec_score_head[i](query)
             if i == 2 and self.score_mode != "native":
