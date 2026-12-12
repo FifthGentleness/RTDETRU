@@ -1,0 +1,29 @@
+route: C
+cache: runs/kd-cache/c_r50
+teacher:
+  # This must be a VisDrone checkpoint from the local RT-DETR trainer.
+  weights: runs/train/rtdetr-r50-visdrone/weights/best.pt
+  imgsz: 640
+data: dataset/data.yaml
+student: ultralytics/cfg/models/rt-detr/rtdetr-r18-DSAWACGAv5-P2SPDOKMFSV7.yaml
+inference: ultralytics/cfg/models/rt-detr/rtdetr-r18-DSAWACGAv5-P2SPDOKMFSV7-DecoderClassFusion-Configurable.yaml
+init: runs/train/rtdetr-r18-DSAWACGAv5-P2SPDOKMFSV7/weights/best.pt
+imgsz: 640
+flip_probability: 0.5
+train:
+  epochs: 40
+  batch: 4
+  workers: 4
+  seed: 0
+  lr0: 0.00001
+  lrf: 0.1
+  warmup_epochs: 300  # iterations in this fork
+  warmup_bias_lr: 0.0
+  weight_decay: 0.0001
+schedule: {start: 0.0, rise: 0.15, fall: 0.20}
+params:
+  max_gt: 64
+  jitter: 0.25
+  temperature: 2.0
+  min_iou: 0.5
+gains: {query_cls: 0.25, query_box: 0.25, region: 0.5}
