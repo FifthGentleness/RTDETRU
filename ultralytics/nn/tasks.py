@@ -986,7 +986,8 @@ def parse_model(d, ch, verbose=True, warehouse_manager=None):  # model_dict, inp
         elif m in (RTDETRDecoderFineGrid, RTDETRDecoderD3Sampling, RTDETRDecoderCIR,
                    RTDETRDecoderP3EdgeRefine, RTDETRDecoderP3EdgeRead,
                    RTDETRDecoderQuerySupplement, RTDETRDecoderP2Proposal,
-                   RTDETRDecoderP2ProposalV2, RTDETRDecoderHybridIoU, RTDETRDecoderClassFusion):
+                   RTDETRDecoderP2ProposalV2, RTDETRDecoderHybridIoU, RTDETRDecoderClassFusion,
+                   RTDETRDecoderCGCA):
             args.insert(1, [ch[x] for x in f])
         elif m is Fusion:
             args[0] = d[args[0]]
@@ -1254,6 +1255,8 @@ def parse_model(d, ch, verbose=True, warehouse_manager=None):  # model_dict, inp
             m_.backbone = True
         else:
             kwargs = d.get('decoder_class_fusion', {}) if m is RTDETRDecoderClassFusion else {}
+            if m is RTDETRDecoderCGCA:
+                kwargs = d.get('decoder_cgca', {})
             m_ = nn.Sequential(*(m(*args, **kwargs) for _ in range(n))) if n > 1 else m(*args, **kwargs)  # module
             t = str(m)[8:-2].replace('__main__.', '')  # module type
         

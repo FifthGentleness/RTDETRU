@@ -144,6 +144,7 @@ from .aifi_token_swap import *
 from .decoder_p3_edge_refine import *
 from .decoder_p3_edge_read import *
 from .decoder_class_fusion import RTDETRDecoderClassFusion
+from .decoder_cgca import RTDETRDecoderCGCA
 from .decoder_d3_sampling import RTDETRDecoderD3Sampling
 from .decoder_fine_grid import RTDETRDecoderFineGrid
 from .decoder_p2_proposal import RTDETRDecoderP2Proposal
