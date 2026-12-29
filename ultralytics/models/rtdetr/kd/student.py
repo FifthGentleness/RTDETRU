@@ -69,14 +69,22 @@ class KDStudent(RTDETRDetectionModel):
                 taps["levels"] = hooks.enter_context(capture_projected(self.model[-1]))
             else:
                 hooks.enter_context(self.criterion.matcher.register_forward_hook(capture_match))
-                if route == "B":
+                weights = self.kd["gains"]
+                if route == "B" or (route == "D" and (weights["area"] or weights["contrast"])):
                     hooks.enter_context(self.model[2].register_forward_hook(_tap(taps, "p2")))
-                if route == "B" or self.kd["gains"]["phase"]:
+                if route == "B" or weights.get("phase") or weights.get("contrast"):
                     hooks.enter_context(self.model[17].register_forward_hook(_tap(taps, "f3")))
             detection, items = super().loss(batch)
         # All hooks are removed before the separate C decoder pass or checkpoint serialization.
         if route != "C" and set(matches) != {-1, -2}:
             raise RuntimeError("Missing native D2/D3 assignments. Check the student loss configuration.")
+        if (route == "D" and self.kd["gains"]["box"] and torch.is_grad_enabled()
+                and taps["boxes"].requires_grad and detection.requires_grad):
+            # Stop at the criterion inputs. This captures L1 + GIoU exactly,
+            # without a second backward through the network or populating .grad.
+            grad, = torch.autograd.grad(detection, taps["boxes"], retain_graph=True, allow_unused=True)
+            if grad is not None:
+                taps["native_box_grad"] = grad[-1].detach()
         extra = self._distill(taps, matches, batch["_kd_cache"], batch["_kd_gain"])
         return detection + extra, items
 
@@ -87,7 +95,7 @@ class KDStudent(RTDETRDetectionModel):
         if len(records) != len(targets["gt_groups"]):
             raise ValueError("Missing teacher view in this batch")
         phase = self.kd_phase(taps["f3"]) if hasattr(self, "kd_phase") else None
-        totals, active, counts = {}, {}, {}
+        totals, active, counts, diagnostics = {}, {}, {}, {}
         offset = 0
         for i, n in enumerate(targets["gt_groups"]):
             gt = targets["bboxes"][offset:offset + n]
@@ -105,19 +113,55 @@ class KDStudent(RTDETRDetectionModel):
                     d2 = matched(-2) if gains["cls"] else None
                     losses = neighbor_loss(None if phase is None else phase[i], gt, labels, matched(-1),
                                            cache, cache, d2=d2, imgsz=self.kd["imgsz"], stats=stats, **params)
+                elif route == "D":
+                    losses = {}
+                    if gains["area"]:
+                        from .area import area_loss
+                        losses["loss_kd_area"] = area_loss(
+                            taps["p2"][i], gt, cache["area_p2"], ignore_boxes=cache["ignore_boxes"],
+                            context_weight=params["context_weight"], stats=stats)
+                    if gains["contrast"]:
+                        from .contrast import contrast_loss
+                        features = {key: taps[key][i] for key in ("p2", "f3")}
+                        losses["loss_kd_contrast"] = contrast_loss(
+                            features, gt, cache, imgsz=self.kd["imgsz"], ignore_boxes=cache["ignore_boxes"],
+                            stats=stats)
+                    if gains["cls"] or gains["box"]:
+                        from .component import component_loss
+                        d3 = matched(-1)
+                        box_grad = None
+                        if "native_box_grad" in taps:
+                            box_grad = taps["native_box_grad"][i, d3["query_id"].clamp_min(0)]
+                        losses.update(component_loss(
+                            gt, labels, d3, cache, d2_logits=taps["logits"][-2, i], native_box_grad=box_grad,
+                            d2_query_id=matched(-2)["query_id"], imgsz=self.kd["imgsz"],
+                            fusion_alpha=params["fusion_alpha"], shift_px=params["shift_px"],
+                            stats=stats, reduction="sum"))
+                    for name in ("paired", "valid_directions"):
+                        if name in stats:
+                            diagnostics[name + "_count"] = diagnostics.get(name + "_count", 0) + stats[name]
                 else:
                     features = {k: taps[k][i] for k in ("p2", "f3")}
                     losses = spatial_loss(features, gt, labels, matched(-1), cache, cache, stats=stats, **params)
             offset += n
             for key, value in losses.items():
                 totals[key] = totals.get(key, 0) + value
-                active[key] = active.get(key, 0) + (stats[key] > 0).long()
+                if route == "D" and key in ("loss_kd_cls", "loss_kd_box"):
+                    # Same per-pair scale for sparse and crowded frames.
+                    denominator = stats["paired"]
+                elif route == "D" and key == "loss_kd_contrast":
+                    denominator = (stats["valid_directions"] > 0).long()
+                else:
+                    denominator = (stats[key] > 0).long()
+                active[key] = active.get(key, 0) + denominator
                 counts[key] = counts.get(key, 0) + stats[key]
 
-        self.kd_log = {}
+        self.kd_log = {k: value.detach().float() for k, value in diagnostics.items()}
         extra = taps["logits"].new_zeros(())
         for name, weight in gains.items():
             key = "loss_kd_" + name
+            if route == "D" and not weight:
+                continue
             loss = totals[key] / active[key].clamp_min(1)
             weighted = gain * weight * loss
             extra = extra + weighted

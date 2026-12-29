@@ -2,7 +2,7 @@
 
 本方案研究一个具体问题。两个航拍小目标投影到同一块 8×8 像素区域时，学生能否利用教师的细尺度特征区分实例，并更准确地预测两框相向的边界？
 
-**当前验证范围**　已用模拟 Dome 输出测试类别映射、动态查询与缓存，用真实 FSV7 结构和合成教师目标验证反向传播及纯学生导出。工作区尚缺官方 Dome 仓库和 VisDrone 权重，待按第 2 节验证真实教师。另两条路线见[方案 B](KD_B_FSV7.md)和[方案 C](KD_C_SharedQuery.md)。
+其他路线见[方案 B](KD_B_FSV7.md)、[方案 C](KD_C_SharedQuery.md) 和[方案 D](KD_D_FSV7.md)。
 
 - **教师**采用 [Dome-DETR-M](https://github.com/RicePasteM/Dome-DETR) 的 VisDrone 权重，输入 800，冻结参数和 BN，先离线计算训练目标。
 - **学生**采用原始 FSV7，输入 640，训练时 300 个正常 Query，保留原生去噪和检测损失。默认从第 265 轮 `best.pt` 微调。
@@ -13,12 +13,11 @@
 
 |用途|位置|
 |---|---|
-|方案入口和可调参数|[a_dome.yaml](../ultralytics/cfg/kd/a_dome.yaml)|
-|教师桥接|[dome.py](../ultralytics/models/rtdetr/kd/dome.py)|
-|实例匹配|[alignment.py](../ultralytics/models/rtdetr/kd/alignment.py)|
-|近邻、相位、间隔与分类|[neighbor.py](../ultralytics/models/rtdetr/kd/neighbor.py)|
-|验证、缓存、学生训练、四出口评估|[audit_teacher.py](../tools/kd/audit_teacher.py) · [cache_teacher.py](../tools/kd/cache_teacher.py) · [train_kd.py](../train_kd.py) · [eval_matrix.py](../tools/kd/eval_matrix.py)|
-|CPU 算法测试|`test_kd_neighbor.py`|
+|方案入口和可调参数|[a_dome.yaml](../../ultralytics/cfg/kd/a_dome.yaml)|
+|教师桥接|[dome.py](../../ultralytics/models/rtdetr/kd/dome.py)|
+|实例匹配|[alignment.py](../../ultralytics/models/rtdetr/kd/alignment.py)|
+|近邻、相位、间隔与分类|[neighbor.py](../../ultralytics/models/rtdetr/kd/neighbor.py)|
+|缓存、学生训练、四出口评估|[cache_teacher.py](../../tools/kd/cache_teacher.py) · [train_kd.py](../../train_kd.py) · [eval_matrix.py](../../tools/kd/eval_matrix.py)|
 
 所有命令在本项目根目录执行。教师侧按官方仓库说明准备独立 Python 环境，包含匹配所需的 SciPy。学生训练和四出口评估切回本项目 RT-DETR 环境。两边通过缓存传递知识，无须在训练中同时加载两个模型。
 
@@ -29,24 +28,22 @@
 
 ## 2. 复现实验顺序
 
-### 2.1 核查教师与生成缓存
+### 2.1 生成教师缓存
 
-在教师环境执行。第一次可在审计命令添加 `--limit 4` 并另用输出文件，确认映射正确后再跑全量。
+在教师环境中运行。首次使用时，先为两张训练图生成缓存，确认教师权重能加载、输出格式能通过校验，再运行第二条命令补齐全部训练图。脚本会校验并复用已有缓存。
 
 ~~~powershell
-python tools/kd/audit_teacher.py --config ultralytics/cfg/kd/a_dome.yaml --device cuda:0 --output runs/kd-audit/a.json
+python tools/kd/cache_teacher.py --config ultralytics/cfg/kd/a_dome.yaml --device cuda:0 --limit 2
 python tools/kd/cache_teacher.py --config ultralytics/cfg/kd/a_dome.yaml --device cuda:0
 ~~~
 
-先读审计 JSON，再决定是否生成正式缓存。缓存命令也可先加 `--limit 2` 验证两张图，再移除该选项继续。全量验证应看到 `protocol.complete=true`、548 张图、38,759 个 GT。输出指标以 0–1 表示。检查教师 Top-300 AP、AP75 和小目标同类 R75，也检查未截断候选的覆盖。作者原始指标和本地评价器存在差异，不能直接拿作者表中的 AP 减去 33.15%。如果有效邻对很少，首先检查类别映射、尺寸与视图，再判断教师是否值得使用。
+缓存校验不衡量教师的检测精度。若要比较教师和学生的 AP，请使用相同的验证集、类别映射和评估规则。
 
 仅缓存 train。教师和学生从原图产生对应的原始、水平翻转视图，使用相同的归一化 GT。改动图像、标注、教师、几何设置或影响邻对及归属分布的参数后，应在新目录重新生成缓存，避免旧点位与新视图错配。不要在读取缓存后叠加未同步的裁剪、仿射、Mosaic 或颜色扰动。
 
 ### 2.2 学生环境验证与微调
 
 ~~~powershell
-# 以下单测脚本仅在本地保留，克隆仓库后可跳过此行。
-python -B -m unittest discover -s tests -p test_kd_neighbor.py -v
 python train_kd.py --config ultralytics/cfg/kd/a_dome.yaml --device 0 --check
 python train_kd.py --config ultralytics/cfg/kd/a_dome.yaml --device 0 --no-kd --name kd-a-control
 python train_kd.py --config ultralytics/cfg/kd/a_dome.yaml --device 0 --name kd-a

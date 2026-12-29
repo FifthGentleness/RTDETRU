@@ -1,0 +1,31 @@
+route: D
+# All three modes reuse the same per-image teacher cache.
+cache: runs/kd-cache/d_fsv7
+teacher:
+  weights: runs/train/rtdetr-r18-DSAWACGAv5-P2SPDOKMFSV7-AIFI-BlockSparse/weights/best.pt
+  imgsz: 640
+data: dataset/data.yaml
+# Optional original VisDrone DET annotations folder with category 0 ignore boxes.
+ignore_dir: null
+student: ultralytics/cfg/models/rt-detr/rtdetr-r18-DSAWACGAv5-P2SPDOKMFSV7.yaml
+inference: ultralytics/cfg/models/rt-detr/rtdetr-r18-DSAWACGAv5-P2SPDOKMFSV7-DecoderClassFusion-Configurable.yaml
+init: runs/train/rtdetr-r18-DSAWACGAv5-P2SPDOKMFSV7/weights/best.pt
+imgsz: 640
+flip_probability: 0.5
+train:
+  epochs: 40
+  batch: 2
+  workers: 2
+  seed: 0
+  lr0: 0.00001
+  lrf: 0.1
+  warmup_epochs: 300  # iterations in this fork
+  warmup_bias_lr: 0.0
+  weight_decay: 0.0001
+schedule: {start: 0.0, rise: 0.15, fall: 0.20}
+params:
+  context_weight: 0.1   # cap both local and total outer-ring weight relative to foreground
+  fusion_alpha: 0.6     # classification score = alpha * D2 + (1 - alpha) * D3
+  shift_px: 0.5         # evaluate horizontal and vertical GT perturbations, zero disables them
+# Start with comparable gradient scales on the local training probe. Validate by ablation.
+gains: {area: 0.125, contrast: 20.0, cls: 1.0, box: 1.0}

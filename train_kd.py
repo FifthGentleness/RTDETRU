@@ -1,4 +1,4 @@
-"""Train A/B/C or an equal-budget, identical-view FSV7 control using offline targets."""
+"""Train A/B/C/D or an equal-budget, identical-view FSV7 control using offline targets."""
 
 import argparse
 from pathlib import Path
@@ -6,11 +6,14 @@ from pathlib import Path
 
 def parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--config", required=True, type=Path, help="ultralytics/cfg/kd/{a_dome,b_fsv7,c_r50}.yaml")
+    parser.add_argument("--config", required=True, type=Path, help="Path to a training YAML under ultralytics/cfg/kd/")
     parser.add_argument("--device", default="0", help="One GPU index or cpu")
     parser.add_argument("--name", help="Run name under runs/train")
     parser.add_argument("--cache", help="Override the teacher cache directory")
-    parser.add_argument("--no-kd", action="store_true", help="Equal-budget control using the same image views")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--no-kd", action="store_true", help="Equal-budget control using the same image views")
+    modes.add_argument("--mode", choices=("feature", "component", "joint"),
+                       help="Route D only. Select one innovation or train both (default: YAML gains).")
     parser.add_argument("--scratch", action="store_true", help="Random initialization, use the YAML's training schedule")
     parser.add_argument("--check", action="store_true", help="Verify the student and all required caches, then exit")
     parser.add_argument("--resume", type=Path, help="Unfinished matching KD last.pt. Use the same CLI settings.")
@@ -27,11 +30,13 @@ def parse_args():
 
 def main():
     args = parse_args()
-    from ultralytics.models.rtdetr.kd.config import load_config
+    from ultralytics.models.rtdetr.kd.config import load_config, select_mode
     from ultralytics.models.rtdetr.kd.student import build_student
     from ultralytics.models.rtdetr.kd.trainer import KDTrainer, KDViews
 
     cfg = load_config(args.config)
+    if args.mode:
+        select_mode(cfg, args.mode)
     if args.cache:
         cfg["cache"] = args.cache
     if args.no_kd:
@@ -50,7 +55,8 @@ def main():
         print(f"OK: route={cfg['route']}, images={len(dataset)}, KD={bool(dataset.cache)}, "
               f"classes={len(student.names)}, no training started.")
         return
-    name = args.name or ("kd-" + cfg["route"].lower() + ("-control" if args.no_kd else ""))
+    suffix = "-control" if args.no_kd else ("-" + args.mode if args.mode else "")
+    name = args.name or ("kd-" + cfg["route"].lower() + suffix)
     overrides = dict(model=cfg["student"], data=cfg["data"], imgsz=cfg["imgsz"], device=args.device,
                      project="runs/train", name=name, task="detect", mode="train", pretrained=False,
                      optimizer="AdamW", cos_lr=True, amp=False, plots=False, patience=0, close_mosaic=0,

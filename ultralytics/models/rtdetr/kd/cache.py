@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+from io import BytesIO
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
@@ -14,7 +15,7 @@ from .config import sha256
 
 # Only options affecting the teacher-side tensors enter the cache identity.
 BUILD_PARAMS = {"A": ("radius", "min_distance", "small_size", "phase_temperature"),
-                "B": ("grid", "context", "spatial_temperature"), "C": ("max_gt", "jitter")}
+                "B": ("grid", "context", "spatial_temperature"), "C": ("max_gt", "jitter"), "D": ()}
 
 
 def dataset_info(cfg):
@@ -72,6 +73,38 @@ def sample(folder, path, nc):
     return raw, torch.from_numpy(gt), digest.hexdigest()
 
 
+def cache_sample(folder, path, nc, cfg):
+    """Keep ignore regions separate from positive GT rows and bind them to the cache key."""
+    raw, gt, digest = sample(folder, path, nc)
+    if cfg["route"] != "D" or cfg.get("ignore_dir") is None:
+        return raw, gt, digest, torch.empty((0, 4))
+    from PIL import Image
+
+    source = Path(cfg["ignore_dir"]) / path.relative_to(folder).with_suffix(".txt")
+    annotations = source.read_bytes()
+    with Image.open(BytesIO(raw)) as image:
+        width, height = image.size
+    regions = []
+    for line in annotations.decode("utf-8-sig").splitlines():
+        if not line.strip():
+            continue
+        row = line.strip().split(",")
+        if len(row) < 6:
+            raise ValueError(f"Expected VisDrone DET annotations in {source}")
+        if int(row[5]) != 0:
+            continue
+        x, y, w, h = map(float, row[:4])
+        if not np.isfinite([x, y, w, h]).all() or min(w, h) <= 0:
+            raise ValueError(f"Invalid ignore region in {source}")
+        left, right = max(x, 0), min(x + w, width)
+        top, bottom = max(y, 0), min(y + h, height)
+        if left < right and top < bottom:
+            regions.append(((left + right) / (2 * width), (top + bottom) / (2 * height),
+                            (right - left) / width, (bottom - top) / height))
+    digest = hashlib.sha256(digest.encode() + annotations).hexdigest()
+    return raw, gt, digest, torch.tensor(regions, dtype=torch.float32).reshape(-1, 4)
+
+
 def view_rows(gt, flipped):
     rows = gt.clone()
     if flipped:
@@ -95,7 +128,7 @@ def view(raw, gt, size, flipped):
 def validate_targets(data, gt, cfg, nc):
     """Check a decoded per-view CPU record against the actual flipped [class, cx, cy, w, h] rows."""
     route, params = cfg["route"], cfg["params"]
-    if route not in {"A", "B", "C"}:
+    if route not in {"A", "B", "C", "D"}:
         raise ValueError(f"Unknown KD route: {route}")
     if not torch.is_tensor(gt) or gt.ndim != 2 or gt.shape[1] != 5 or not torch.isfinite(gt).all():
         raise ValueError("Expected finite [N,5] GT rows")
@@ -157,6 +190,21 @@ def validate_targets(data, gt, cfg, nc):
     if teacher_boxes[missing].any() or logits[missing].any():
         raise ValueError("Unmatched teacher boxes and logits must be zero padded")
 
+    if route == "D":
+        side = cfg["imgsz"] // 4
+        if (field("area_p2", (side, side)) < 0).any():
+            raise ValueError("area_p2: expected non-negative RMS values")
+        probabilities("contrast_d", (n, 4))
+        field("contrast_valid", (n, 4), "mask")
+        ignored = data.get("ignore_boxes")
+        if not torch.is_tensor(ignored) or ignored.ndim != 2:
+            raise ValueError("ignore_boxes: expected normalized boxes")
+        if (probabilities("ignore_boxes", (len(ignored), 4))[:, 2:] <= 0).any():
+            raise ValueError("ignore_boxes: expected positive widths and heights")
+        if (teacher_boxes < 0).any() or (teacher_boxes > 1).any() or (teacher_boxes[~missing, 2:] <= 0).any():
+            raise ValueError("boxes: expected normalized predictions of positive size")
+        return
+
     if route == "B":
         for key in ("spatial_p2", "spatial_f3"):
             p = probabilities(key, (n, params["grid"] ** 2))
@@ -185,9 +233,12 @@ def validate_targets(data, gt, cfg, nc):
 
 def _metadata(cfg, names):
     teacher = cfg["teacher"]
+    params = {k: cfg["params"][k] for k in BUILD_PARAMS[cfg["route"]]}
+    if cfg["route"] == "D":
+        params["ignore_dir"] = cfg.get("ignore_dir")
     return {"schema": 1, "route": cfg["route"], "names": names, "imgsz": cfg["imgsz"],
             "teacher": teacher, "preprocessing": "opencv-linear-rgb-stretch-flip-v1",
-            "params": {k: cfg["params"][k] for k in BUILD_PARAMS[cfg["route"]]}}
+            "params": params}
 
 
 def _atomic_write(path, writer):

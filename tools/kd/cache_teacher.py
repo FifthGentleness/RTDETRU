@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT), str(ROOT / "ultralytics/models/rtdetr")]
 
 from kd.alignment import align_teacher
-from kd.cache import Cache, dataset_info, image_paths, sample, validate_targets, view, view_rows, views
+from kd.cache import Cache, cache_sample, dataset_info, image_paths, validate_targets, view, view_rows, views
 from kd.config import load_config
 
 
@@ -27,20 +27,20 @@ def load_teacher(cfg, device, names):
     from ultralytics.nn.modules.head import RTDETRDecoder
     teacher, _ = attempt_load_one_weight(settings["weights"], device=device, fuse=False)
     if type(teacher.model[-1]) is not RTDETRDecoder:
-        raise TypeError("B/C need a native RT-DETR head checkpoint from this repo")
+        raise TypeError("B/C/D need a native RT-DETR head checkpoint from this repo")
     if [teacher.names[i] for i in range(len(teacher.names))] != names:
         raise ValueError("Teacher and dataset class order must agree")
-    if cfg["route"] == "B":
+    if cfg["route"] in {"B", "D"}:
         head = teacher.model[-1]
         if (len(teacher.model) != 25 or teacher.model[17].__class__.__name__ != "CCFFP2V7"
                 or head.num_queries != 300 or len(head.dec_score_head) != 3 or head.decoder.eval_idx != 2):
-            raise ValueError("B needs the original FSV7 with CCFFP2V7 at layer 17 and 300 D3 queries")
+            raise ValueError("B/D need FSV7 with CCFFP2V7 at layer 17 and 300 D3 queries")
     teacher.model[-1].export = False
     return teacher.eval().requires_grad_(False)
 
 
 @torch.no_grad()
-def make_targets(teacher, images, gt, cfg):
+def make_targets(teacher, images, gt, cfg, ignore_boxes=None):
     route, params = cfg["route"], cfg["params"]
     boxes, labels = gt[:, 1:], gt[:, 0].long()
     if route == "C":
@@ -68,7 +68,16 @@ def make_targets(teacher, images, gt, cfg):
         # The first return value is for inference. Only unmodified logits belong in KD.
         query_count = len(raw[0][-1, 0])
         aligned = align_teacher(raw[0][-1, 0], raw[1][-1, 0], boxes, labels)
-        local = spatial_targets(features, boxes, **params)
+        if route == "D":
+            from kd.area import area_target
+            from kd.contrast import contrast_targets
+            if ignore_boxes is None:
+                ignore_boxes = boxes.new_empty((0, 4))
+            local = contrast_targets(features["f3"], boxes, imgsz=cfg["imgsz"], ignore_boxes=ignore_boxes)
+            local["area_p2"] = area_target(features["p2"], imgsz=cfg["imgsz"])
+            local["ignore_boxes"] = ignore_boxes
+        else:
+            local = spatial_targets(features, boxes, **params)
     return {**aligned, **local, "query_count": torch.tensor(query_count)}
 
 
@@ -79,7 +88,7 @@ def generate(cfg, device, limit=None):
     cache = Cache(cfg, names, create=True)
     written = skipped = 0
     for i, path in enumerate(images, 1):
-        raw, gt, digest = sample(folder, path, len(names))
+        raw, gt, digest, ignored = cache_sample(folder, path, len(names), cfg)
         rel = path.relative_to(folder)
         for flipped in views(cfg):
             if cache.path(rel, flipped).is_file():
@@ -88,7 +97,10 @@ def generate(cfg, device, limit=None):
                 skipped += 1
                 continue
             tensor, rows = view(raw, gt, cfg["teacher"]["imgsz"], flipped)
-            targets = make_targets(teacher, tensor[None].to(device).float() / 255., rows.to(device), cfg)
+            ignore_boxes = ignored.to(device, copy=True)
+            if flipped:
+                ignore_boxes[:, 0] = 1 - ignore_boxes[:, 0]
+            targets = make_targets(teacher, tensor[None].to(device).float() / 255., rows.to(device), cfg, ignore_boxes)
             targets = {key: value.cpu() for key, value in targets.items()}
             validate_targets(targets, rows, cfg, len(names))
             cache.write(rel, flipped, digest, targets)

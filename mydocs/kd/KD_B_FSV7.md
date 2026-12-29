@@ -2,7 +2,7 @@
 
 **这条路线可以直接使用本地权重做小规模检查。** 教师和学生默认都从原始 FSV7 的 `best.pt` 加载，教师固定以 960×960 读取原图，学生以 640×640 学习。因此第一组实验属于同权重起点的跨分辨率自蒸馏。教师没有经过 960 专项适配，能否在密集小目标上提供更准的监督需要先验证。
 
-**当前验证范围**　用本地权重及一张真实训练图，在临时目录验证了原图与翻转缓存、学生前向和反向、断点加载与纯学生导出，并用一张验证图检查了四种推理组合。未执行优化器更新。小样本测试只用于确认流程。另两条路线见[方案 A](KD_A_Dome.md)和[方案 C](KD_C_SharedQuery.md)。
+其他路线见[方案 A](KD_A_Dome.md)、[方案 C](KD_C_SharedQuery.md) 和[方案 D](KD_D_FSV7.md)。
 
 研究假设是高分辨率视图能提供更细的局部空间信息。学生在 P2 学习目标周围能量的相对分布，经 SPD 与多尺度融合后在 f3 再接受一次监督，最后只在可靠匹配上移交 D3 的类别和定位知识。可与 [ScaleKD，CVPR 2023](https://openaccess.thecvf.com/content/CVPR2023/papers/Zhu_ScaleKD_Distilling_Scale-Aware_Knowledge_in_Small_Object_Detector_CVPR_2023_paper.pdf) 比较尺度信息的利用方式。本实现没有复现其完整训练流程。局部能量分布也不能直接解释为网络的注意力权重。
 
@@ -10,12 +10,12 @@
 
 |环节|入口|行为|
 |---|---|---|
-|配置|[b_fsv7.yaml](../ultralytics/cfg/kd/b_fsv7.yaml)|指定权重、训练结构、推理结构、两个分辨率及损失系数|
-|提取|[cache_teacher.py](../tools/kd/cache_teacher.py) · [cache.py](../ultralytics/models/rtdetr/kd/cache.py)|教师 eval、冻结、无梯度，对 train 原图和翻转图逐张计算|
-|配对|[alignment.py](../ultralytics/models/rtdetr/kd/alignment.py) · [student.py](../ultralytics/models/rtdetr/kd/student.py)|教师与学生独立匈牙利匹配，按同图 GT 行对齐，学生沿用原损失的匹配结果|
-|损失|[spatial.py](../ultralytics/models/rtdetr/kd/spatial.py)|局部空间 KL、逐类 Bernoulli KL、教师具有定位优势时的框监督|
-|训练与导出|[train_kd.py](../train_kd.py) · [trainer.py](../ultralytics/models/rtdetr/kd/trainer.py)|单设备训练、有效监督计数、导出纯学生|
-|评估与测试|[eval_matrix.py](../tools/kd/eval_matrix.py) · `test_kd_spatial.py`|固定权重切换四种推理组合，测试匹配、梯度、缓存分辨率与筛选规则|
+|配置|[b_fsv7.yaml](../../ultralytics/cfg/kd/b_fsv7.yaml)|指定权重、训练结构、推理结构、两个分辨率及损失系数|
+|提取|[cache_teacher.py](../../tools/kd/cache_teacher.py) · [cache.py](../../ultralytics/models/rtdetr/kd/cache.py)|教师 eval、冻结、无梯度，对 train 原图和翻转图逐张计算|
+|配对|[alignment.py](../../ultralytics/models/rtdetr/kd/alignment.py) · [student.py](../../ultralytics/models/rtdetr/kd/student.py)|教师与学生独立匈牙利匹配，按同图 GT 行对齐，学生沿用原损失的匹配结果|
+|损失|[spatial.py](../../ultralytics/models/rtdetr/kd/spatial.py)|局部空间 KL、逐类 Bernoulli KL、教师具有定位优势时的框监督|
+|训练与导出|[train_kd.py](../../train_kd.py) · [trainer.py](../../ultralytics/models/rtdetr/kd/trainer.py)|单设备训练、有效监督计数、导出纯学生|
+|推理评估|[eval_matrix.py](../../tools/kd/eval_matrix.py)|固定学生权重，比较查询数量与 D2/D3 分类融合的四种组合|
 
 每一对视图都从同一原始图像独立缩放，使用 OpenCV 双线性插值、RGB、正方形拉伸和 [0,1] 归一化。水平翻转时同步变换归一化框的中心横坐标。默认学生随机选取两个缓存视图之一，翻转概率 0.5。启用未同步的随机裁剪、颜色变换或 Mosaic 会使缓存失效。无蒸馏对照也要使用此数据流。
 
@@ -25,7 +25,7 @@
 |第 17 层 CCFFP2V7 输出 f3|256 × 120 × 120|256 × 80 × 80|融合后的 25 维局部分布|
 |第 24 层 RTDETRDecoder 的 D3|300 个普通查询|300 个普通查询|每个 GT 对应的原始十类 logits、归一化框和匹配 ID|
 
-[训练结构](../ultralytics/cfg/models/rt-detr/rtdetr-r18-DSAWACGAv5-P2SPDOKMFSV7.yaml)保留原始 Encoder、D1–D3 辅助监督及去噪损失。KD 不读取 DN 槽位，教师不融合 D2，不用 Query 序号直接配对。学生前向结束后移除特征钩子。仅评估时加载[可配置推理结构](../ultralytics/cfg/models/rt-detr/rtdetr-r18-DSAWACGAv5-P2SPDOKMFSV7-DecoderClassFusion-Configurable.yaml)。B 不引入额外可训练参数。
+[训练结构](../../ultralytics/cfg/models/rt-detr/rtdetr-r18-DSAWACGAv5-P2SPDOKMFSV7.yaml)保留原始 Encoder、D1–D3 辅助监督及去噪损失。KD 不读取 DN 槽位，教师不融合 D2，不用 Query 序号直接配对。学生前向结束后移除特征钩子。仅评估时加载[可配置推理结构](../../ultralytics/cfg/models/rt-detr/rtdetr-r18-DSAWACGAv5-P2SPDOKMFSV7-DecoderClassFusion-Configurable.yaml)。B 不引入额外可训练参数。
 
 ## 2　损失定义
 
@@ -59,13 +59,11 @@ $$L=L_{\mathrm{det}}+\rho(t)(0.25L_{\mathrm{P2}}+0.25L_{\mathrm{f3}}+0.25L_{\mat
 ### 3.1 先做检查，无须启动训练
 
 ~~~powershell
-# 以下单测脚本仅在本地保留，克隆仓库后可跳过此行。
-python -B -m unittest discover -s tests -p test_kd_spatial.py -v
 python train_kd.py --config ultralytics/cfg/kd/b_fsv7.yaml --no-kd --check
 python tools/kd/cache_teacher.py --config ultralytics/cfg/kd/b_fsv7.yaml --device cpu --limit 2
 ~~~
 
-第二行检查初始化和全训练集标签，第三行只缓存两张训练图的四个视图。建议先按原生 300 查询比较同一权重在 640、800 和 960 的验证 AP、AP75，并补查小目标同类 R75。可在单独的 Python 脚本中执行以下验证，`device` 可替换为 `'cpu'`。这一步与原有 780→300 融合推理分开记录。
+`--no-kd --check` 检查学生初始化和训练集标签，`--limit 2` 只缓存两张训练图的四个视图。建议先按原生 300 查询比较同一权重在 640、800 和 960 的验证 AP、AP75，并补查小目标同类 R75。可在单独的 Python 脚本中执行以下验证，`device` 可替换为 `'cpu'`。这一步与原有 780→300 融合推理分开记录。
 
 ~~~python
 from ultralytics import RTDETR
